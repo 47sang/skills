@@ -7,7 +7,7 @@ description: 连接并操作远程服务器集群（医院内网、家用网关�
 
 通过 SSH 别名连接 4 台服务器，实现日志排查、Nginx 配置管理、Docker 容器运维和项目部署的自动化操作。
 
-> 最后探测时间：2026-09-18
+> 最后探测时间：2026-11-30（cdc-ub 的 ysf-edge-deploy 小节为本次新增；其余小节沿用 2026-09-18 拓扑，EasyTier 与 P2P 链路未变）
 
 ## 服务器拓扑与资源
 
@@ -30,6 +30,7 @@ description: 连接并操作远程服务器集群（医院内网、家用网关�
     │       └── 职责：医院内网服务（HIS、追溯码、电子发票等）
     │
     ├── node (192.168.5.51:22) ─── 漫剧工具测试服务器（预部署阶段）
+    │       ├── 备用入口：pnode（10.66.88.4:5122，经 ub P2P；node 连不上时用）
     │       ├── Nginx (Docker 容器内)
     │       ├── Docker 容器：app / worker / async-worker / beat / redis / postgres / nginx / new-api
     │       ├── 职责：公网测试演练，发现线上真实 bug
@@ -86,6 +87,127 @@ ssh p2p "journalctl -u tier --no-pager -n 50"
 > p2p 修改 service 文件后需执行 `systemctl daemon-reload` 再 restart。
 
 ## 服务器详细信息
+
+### cdc-ub — 医院内网服务器（SPD 入口层 + 太和人医宿主）
+
+> 2026-11-30 实测更新。本机 IP 172.31.0.179（P2P 虚拟 IP 10.66.88.6），经 ub 的 702 端口 SSH 到达。
+> ⚠️ **SPD 主业务已不在本机**：2026-11-16 16:35 起应用迁到 `172.31.1.238:8080`、MySQL 迁到 `172.31.1.239:3306/spd_db`，本机只剩 haproxy/nginx 入口层。**排查 SPD 不要在本机找 spd-admin.jar 进程**（已不存在，`/opt/spd/spd-admin.jar` 是 11-16 上传后从未启动成功的包）。
+
+**haproxy（SPD 入口，2026-11-16 16:35 启动）**——配置 `/etc/haproxy/haproxy.cfg`，旧配置备份 `haproxy.cfg1`（10-22），admin socket `/run/haproxy/admin.sock`，stats 页 `*:8404`：
+
+| frontend | 监听 | backend 目标 |
+|---|---|---|
+| `spd_api_front` | `*:8080` | `172.31.1.238:8080`（check） |
+| `spd_web_front` | `*:4000` | `172.31.1.238:4000`（check） |
+| `saas_api_front` | `*:30800` | 公网 `36.138.146.27:30800` |
+| `repo_api_front` | `*:30060` | 公网 `36.138.146.27:30060` |
+
+**nginx（标准安装，`/etc/nginx/nginx.conf`，备份 `nginx.conf.bak`）**：
+- `/api/` → `proxy_pass http://172.31.0.179:8080/api/`（即经 haproxy 转发到 238）
+- 另一处 `root /opt/spd/web` 指向本机 10-21 的旧前端静态文件——**对外实际 serve 哪份前端待确认**
+
+**本机仍在跑的服务**（与 SPD 无关）：太和人医 `taiHeRenYi-2.1.jar`（1168，生产）、`purc-1.0.0.jar`（2025，旧 SPD 配送同步）、`newVer.jar`（1169，测试）、`ysf-tool-api-1.0.jar`（安阳市肺科医院？端口见 `ss`）、`ysf-edge-deploy.jar`。MySQL 3306 是宝塔版，但 **spd_db 已迁到 239**，本机 MySQL 现在是太和人医等系统在用。
+
+**SPD 版本探测技巧（238 无 SSH 凭证时）**：
+```bash
+# 端点是否存在：HTTP 方法不匹配 → 500；方法匹配被拦截器拦 → 401
+# 因为 HttpRequestMethodNotSupportedException 在 HandlerMapping 阶段抛出，不走拦截器
+for p in /api/inv/care/page /api/open/dict/update; do
+  curl -s -o /tmp/r -w "$p -> %{http_code}\n" --max-time 5 -X POST \
+    -H 'Content-Type: application/json' -d '{}' http://172.31.1.238:8080$p
+done
+# 经 haproxy 访问本机入口同样有效：curl http://127.0.0.1:8080/api/  → 401 即后端正常
+```
+后端正常时返回 401（`AuthInterceptor` 直接写 HTTP 401，绕过 advice）；连不通时 haproxy 返回 503。
+
+**数据库**：`mysql -h 172.31.1.239 -uroot -p'<见 jar 内 application-prod.yml>' spd_db`（⚠️ 密码明文写在新版 jar 内，勿外传 jar）。
+
+#### ysf-edge-deploy — 薄执行端（本机重点，2026-11-30 实测）
+
+> **🔒 本节含生产系统凭据结构与拓扑**。本文件在 `~/.claude/skills/` 下、不入任何仓库，可放心记；但**不要整段抄进会同步到远端的文档**。
+
+| 项 | 值 |
+|----|----|
+| 程序 | `/data/ysf-deploy/ysf-edge-deploy.jar`（89 MB Spring Boot fat jar，版本 1.3.4，构建 2026-10-23） |
+| 进程 | PID 见 `ss -lntp \| grep 1170`，root 身份，`--spring.profiles.active=dev` |
+| 本地 HTTP | `*:1170`（**绑全网卡，非回环**），无 HTTPS，context-path `/` |
+| 配置 | `config/application.yml`（主）+ `config/application-dev.yml`（仅覆盖数据源与 auto-init） |
+| 数据 | SQLite `./db/data.db` |
+| 进程管理 | `run.sh {start\|stop\|restart\|status\|log}`（nohup）+ `boot.sh`（极简 systemd 开机 start） |
+| 自更新 | `update.sh`（`wget http://36.138.146.27:30800/data/ysf-edge-deploy.jar` → 旧包 `.back` → restart，**无哈希校验**） |
+
+**MQTT 拓扑（核心）**：
+
+```
+云端 36.138.146.27:30800
+   │  发布  ysf/edge/{edgeId}/request
+   ▼
+emqx-ws.ahysf.com:30800/mqtt   （DNS → 36.138.146.27）
+   │  WebSocket 明文，Eclipse Paho Java 1.2.5，QoS 1，keepalive 60
+   ▼
+cdc-ub  ysf-edge-deploy   clientId = ysf-deploy-H34122200019
+   │  MqttRelayService 按 mqtt_route 白名单转发到 127.0.0.1:1170
+   ▼
+回发布  ysf/edge/H34122200019/response
+```
+
+- `edgeId` = **`H34122200019`**（与 emqx-midplatform 规格里 `site_id` 的医院示例值同一个）
+- 报文形状：请求 `{"rid","data":{"path","method","headers":{"Authorization":"Bearer …"},"body"}}`，响应 `{"rid","data":{"status","costMs","body"}}`
+- **无 TLS**：`DeployProperties$MqttConfig` 无任何 ssl 字段，`MqttClientService` 未调 `setSocketFactory`
+- **无验签**：只有 MQTT 层账号 + payload 内的 Bearer
+
+**凭据结构**（`config/application.yml`）：
+
+| 用途 | 账号 / 值 | 强度 |
+|------|-----------|------|
+| MQTT | `ysf` / `ysf` | ❌ 与用户名相同，明文过公网 |
+| 后台登录 | `admin` / `1q2w3e4r` | ❌ 键盘行走序 |
+| 会话令牌 | `UUID.randomUUID()`，24h，**仅存进程内存 Map** | 机制可用；但允许 `?token=` query 传参 |
+| 库连接 | SQLite `db_connection`，密码加密存（`enc_password`） | ✅ 不明文；含一条 localhost `root` |
+| SSH 凭据 | AES-256 密钥**明文写在 yml**（`ssh.credential-key`） | ⚠️ 注释自己写着「切勿提交到版本库」 |
+| 传输混淆 | `crypto.transfer-key` 明文在 yml | ⚠️ 同上 |
+
+**能力面**：`mqtt_route` 表 135 条路由全部 `enabled=1`，按域分布 `file 40 / node 26 / task 12 / script 11 / db 11 / probe 7 / ssh+terminal 8 / process 4 / 其它 14`。可远程做：任意 SQL 与 DDL、脚本执行、杀进程、SSH 跳其他机、管远程节点群、文件传输。**路由靠 `MqttRouteAutoSync` 扫描 Controller 自动注册**（这是 135 条全暴露的根因）。
+
+**云主机暴露面（2026-11-30 三观测点：cdc-ub / 本机 / p2p）**：
+
+| 端口 | cdc-ub | 公网 | 判定 |
+|------|--------|------|------|
+| 18083 EMQX Dashboard | OPEN | 超时 / 不可达 | ✅ IP 白名单，仅放行医院出口 |
+| 1883 / 8083 | OPEN | 超时 / 不可达 | ✅ 同上 |
+| **30800** | OPEN | **OPEN** | 🔴 全网开放 |
+| **30060** | OPEN | **OPEN** | 🔴 全网开放 |
+
+🔴 **已证实**：`curl -sI http://36.138.146.27:30800/data/ysf-edge-deploy.jar` → `200`、`application/java-archive`、`93282363` 字节。**89 MB 程序公网可下载**。
+⚠️ 未证实：30800 上 `/mqtt` 能否对公网完成 WS 握手（未向生产 Broker 发起会话）。
+
+**本机排查常用命令**：
+
+```bash
+# 实时 MQTT 流量（最有用，一眼看到云端在驱动什么）
+ssh cdc-ub "grep -hiE 'mqtt|emqx' /data/ysf-deploy/logs/*.log | tail -30"
+
+# 路由白名单
+ssh cdc-ub "sqlite3 -header -column /data/ysf-deploy/db/data.db \
+  \"select name,method,url,enabled from mqtt_route order by url;\""
+
+# 业务探活目标（它在盯哪些系统）
+ssh cdc-ub "sqlite3 -separator ' | ' /data/ysf-deploy/db/data.db \
+  \"select name,type,target from probe;\""
+
+# 库连接（密码列只取长度，勿取值）
+ssh cdc-ub "sqlite3 -separator ' | ' /data/ysf-deploy/db/data.db \
+  \"select name,host,port,database_name,username,length(enc_password) from db_connection;\""
+
+# 反汇编确认有无 TLS / 验签
+ssh cdc-ub "cd /tmp && rm -rf ysfx && mkdir ysfx && cd ysfx && \
+  unzip -q /data/ysf-deploy/ysf-edge-deploy.jar 'BOOT-INF/classes/com/ysf/config/*' 'BOOT-INF/classes/com/ysf/mqtt/*' && \
+  javap -p 'BOOT-INF/classes/com/ysf/config/DeployProperties\$MqttConfig.class'"
+```
+
+> **⚠️ 排完记得 `rm -rf /tmp/ysfx`**：这是生产机，别留临时解包目录。
+
+**运维注意**：改任何东西前先确认它正在服务追溯码与太和人医业务（`probe` 表里那 8 条就是业务清单）。完整对标分析（含可复用设计点与整改建议）见 emqx-midplatform 仓 `docs/01-需求/对标分析-ysf-edge-deploy.md`。
 
 ### ub — 家用核心网关枢纽
 
@@ -154,6 +276,7 @@ alias nr='nginx -s reload'        # 重载 Nginx
 | 系统 | Ubuntu（内核 7.0.0-31） |
 | 运行时间 | 1+ 天（2026-09-18 探测时） |
 | IP | 192.168.5.51 |
+| SSH | 优先 `ssh node`；**连不上改用** `ssh pnode`（P2P 备用入口 `10.66.88.4:5122`，同一台机器） |
 | 数据目录 | `/data/` |
 
 **Docker 容器**（全部 healthy）：
@@ -269,11 +392,14 @@ server {
 ```bash
 ssh ub          # 家用网关枢纽（宝塔面板）
 ssh cdc-ub      # 医院内网（经 ub P2P 映射，端口 702）
-ssh node        # 漫剧测试服务器
+ssh node        # 漫剧测试服务器（内网直连，优先）
+ssh pnode       # 同上测试机的 P2P 备用入口（node 连不上时用）
 ssh p2p         # 公网阿里云
 ```
 
 > cdc-ub 的 SSH 流量走 ub 的 P2P 隧道转发，延迟约 16ms。
+>
+> ⚠️ **`node` 连不上时用 `ssh pnode`**：`node` = 内网 `192.168.5.51:22`；`pnode` = 经 ub EasyTier 转发 `10.66.88.4:5122`，指向同一台测试机。`scripts/deploy.sh` 也会在主入口超时后自动切备用。
 
 ## Nginx 配置管理
 
