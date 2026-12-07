@@ -1,11 +1,11 @@
 ---
 name: fullstack-project-scaffold
-description: 搭建或翻新全栈 Web 项目，固化 FastAPI、Vue 3、PostgreSQL、Docker 默认栈，以及规格驱动（SDD）加战略领域驱动（借边界与语言、不借目录仪式）的工作方式。内置 API 契约、任务可靠性、Provider 与计费存储、AI 内容治理、管理审计、交付验证，以及异常证据平台与智能体排障基线。在新建同类项目、翻新现有 Web 项目、从参考项目提炼脚手架，或需要复用技术架构与交付流程时使用。
+description: 搭建或翻新全栈 Web 项目，固化 FastAPI、Vue 3、PostgreSQL、Docker 默认栈，以及规格驱动（SDD）加战略领域驱动（借边界与语言、不借目录仪式）的工作方式。内置 API 契约、任务可靠性、Provider 与计费存储、AI 内容治理、管理审计、交付验证，以及异常证据平台、MCP 故障排障、状态筛选与受控处置基线。在新建同类项目、翻新现有 Web 项目、从参考项目提炼脚手架，或需要复用技术架构与交付流程时使用。
 ---
 
 # 全栈项目脚手架
 
-从参考项目 Seedream-Images 抽出一套可复用的全栈项目工作方式：先定骨架和约定，再按规格写代码，用同一套检查与部署脚本交付。方法论是规格驱动（SDD）加上战略领域驱动——借「边界与语言」，不借「目录与仪式」，细节见 [references/methodology.md](references/methodology.md)。所有项目还必须建立异常证据平台：把重复错误、任务失败和日志噪声变成可查询、可关联、可修复验证的证据，并为智能体提供白名单查询工具，细节见 [references/error-evidence-and-agent-ops.md](references/error-evidence-and-agent-ops.md)。API 契约、任务可靠性、Provider、计费存储、AI 内容治理、管理审计和交付验证分别见 [api-and-task-reliability.md](references/api-and-task-reliability.md)、[provider-billing-storage.md](references/provider-billing-storage.md)、[ai-content-reliability.md](references/ai-content-reliability.md)、[admin-governance-and-delivery.md](references/admin-governance-and-delivery.md)。其余细节按需打开 `references/`，模板在 `examples/`。
+从参考项目 Seedream-Images 抽出一套可复用的全栈项目工作方式：先定骨架和约定，再按规格写代码，用同一套检查与部署脚本交付。方法论是规格驱动（SDD）加上战略领域驱动——借「边界与语言」，不借「目录与仪式」，细节见 [references/methodology.md](references/methodology.md)。所有项目还必须建立异常证据平台：把重复错误、任务失败和日志噪声变成可查询、可关联、可修复验证的证据，并为智能体提供白名单工具。最新 MCP 故障排障、四态处置、状态筛选与发布回归见 [references/mcp-faults-reference.md](references/mcp-faults-reference.md)，通用异常证据基线见 [references/error-evidence-and-agent-ops.md](references/error-evidence-and-agent-ops.md)。API 契约、任务可靠性、Provider、计费存储、AI 内容治理、管理审计和交付验证分别见 [api-and-task-reliability.md](references/api-and-task-reliability.md)、[provider-billing-storage.md](references/provider-billing-storage.md)、[ai-content-reliability.md](references/ai-content-reliability.md)、[admin-governance-and-delivery.md](references/admin-governance-and-delivery.md)。其余细节按需打开 `references/`，模板在 `examples/`。
 
 ## 何时使用
 
@@ -62,11 +62,12 @@ description: 搭建或翻新全栈 Web 项目，固化 FastAPI、Vue 3、Postgre
    - AI 提示词、版本快照、生成历史与资产新鲜度 → [references/ai-content-reliability.md](references/ai-content-reliability.md)
    - 管理权限、审计、配置镜像、迁移与分层验证 → [references/admin-governance-and-delivery.md](references/admin-governance-and-delivery.md)
    - 没有对应能力时跳过，不提前实现。
-8. **配置异常证据平台与智能体排障基线** → [references/error-evidence-and-agent-ops.md](references/error-evidence-and-agent-ops.md)
+8. **配置异常证据平台与智能体排障基线** → [references/error-evidence-and-agent-ops.md](references/error-evidence-and-agent-ops.md)、[references/mcp-faults-reference.md](references/mcp-faults-reference.md)
    - 统一采集接口异常、后台任务失败、外部依赖错误和纯日志兜底错误。
-   - 建立错误事件、错误聚合、详情查询、状态流转、发布关联和复发观察。
+   - 建立错误事件、错误聚合、详情查询、四态处置、发布关联和复发观察。
    - 关键链路优先内部结构化埋点；日志采集作为兜底，不能把日志当唯一数据源。
-   - MCP 按需添加，只提供白名单只读工具；不开放任意 SQL、脚本或文件读取。
+   - MCP 查询工具默认只读；故障与异常状态可提供受控写工具，但必须显式鉴权、审计、确认、幂等并遵守状态机。
+   - 不开放任意 SQL、脚本、文件读取、任务重试或任务取消。
    - 第一阶段先做“发现、定位、修复、验证”，不引入 Kafka、数据湖和全量可观测平台。
 9. **配好部署脚本** → [references/docker-deploy.md](references/docker-deploy.md)
    - 基础镜像一次上传，源码 rsync 增量同步；`scripts/deploy.sh init` / `update`。
@@ -90,7 +91,7 @@ capture-intent
 - 新增接口、后台任务、外部依赖或状态机时，同时检查异常证据：统一出口、关联标识、脱敏、聚合、详情查询和发布后复发观察。
 - 新增长任务时同时实现幂等、重试分类、心跳、僵尸扫描、前端恢复和失败补偿；不能只写一个 Worker 函数。
 - 新增 Provider、计费、支付、对象存储、AI 生成或管理操作时，按对应参考文档补齐契约、审计和验收项。
-- 智能体工具默认只读；重试、取消、改配置、改代码和发布必须由显式 API、人工确认和审计完成。
+- 智能体工具以只读查询为默认；故障/异常状态可提供受控写工具，但必须显式 API、人工确认、审计和状态机约束。任务重试、取消、改配置、改代码和发布仍不进入 MCP。
 - 并行多任务时调 `git-worktree-parallel`；冲突时调 `resolve-merge-conflicts`。
 - 线上排障调 `remote-ops` 的**动作类别**（看日志、查 Nginx、管 Docker、跑部署），不要把具体服务器清单抄进新项目文档。
 
@@ -102,6 +103,7 @@ capture-intent
 | 仓库骨架、Makefile、本地启动 | [references/repo-layout.md](references/repo-layout.md) |
 | 规格驱动与战略领域驱动（优缺点与沿用检查项） | [references/methodology.md](references/methodology.md) |
 | 异常证据平台、埋点、数据边界、MCP 与发布回归 | [references/error-evidence-and-agent-ops.md](references/error-evidence-and-agent-ops.md) |
+| MCP 故障排障工具、四态处置、状态筛选与后台交互 | [references/mcp-faults-reference.md](references/mcp-faults-reference.md) |
 | API 契约、任务状态机、幂等、心跳、前端恢复与 Worker 生命周期 | [references/api-and-task-reliability.md](references/api-and-task-reliability.md) |
 | Provider、限流、模型目录、计费账本、支付回调与对象存储 | [references/provider-billing-storage.md](references/provider-billing-storage.md) |
 | AI 提示词、契约守卫、版本快照、生成历史与资产新鲜度 | [references/ai-content-reliability.md](references/ai-content-reliability.md) |
