@@ -2,9 +2,9 @@
 
 本仓库是一组可被 Claude Code 自动加载与调用的技能集合。每个技能是一个独立目录，内含一份 `SKILL.md`（YAML 前置元数据 + Markdown 正文），说明「做什么、何时用、怎么做」。
 
-当前共收录 **41** 个技能，按功能归为以下 12 组。进入项目时可直接对照下表定位；点击技能名可跳转到对应的 `SKILL.md`。使用时无需手动指定——在对话中说出对应意图（如「帮我评审这个 PR」「分析一下这个开源项目」），相关技能会被自动触发。
+当前共收录 **39** 个技能，按功能归为以下 11 组。进入项目时可直接对照下表定位；点击技能名可跳转到对应的 `SKILL.md`。使用时无需手动指定——在对话中说出对应意图（如「帮我评审这个 PR」「分析一下这个开源项目」），相关技能会被自动触发。
 
-**最近更新**：2026-12-06
+**最近更新**：2026-12-07
 
 ## 目录
 
@@ -18,7 +18,6 @@
 - [🌐 注释翻译](#-注释翻译)
 - [🖥️ 远程运维](#️-远程运维)
 - [☁️ Cloudflare 平台](#️-cloudflare-平台)
-- [🎬 豆包多模态生成](#-豆包多模态生成)
 - [⚙️ 技能维护](#️-技能维护)
 
 ---
@@ -52,7 +51,7 @@
 
 | 技能 | 主要功能 | 何时使用 |
 |---|---|---|
-| [fullstack-project-scaffold](fullstack-project-scaffold/SKILL.md) | 搭建或翻新全栈 Web 项目，固化 FastAPI、Vue 3、PostgreSQL、Docker 默认栈，以及规格驱动、任务可靠性、Provider 与计费、AI 内容治理、管理审计、异常证据与交付验证基线 | 新建同类全栈项目、翻新现有 Web 项目、从参考项目提炼脚手架，或复用技术架构与交付流程 |
+| [fullstack-project-scaffold](fullstack-project-scaffold/SKILL.md) | 搭建或翻新全栈 Web 项目，固化 FastAPI、Vue 3、PostgreSQL、Docker 默认栈，以及规格驱动、任务可靠性、Provider 与计费、AI 内容治理、管理审计、异常证据、MCP 故障排障与状态筛选基线 | 新建同类全栈项目、翻新现有 Web 项目、从参考项目提炼脚手架，或复用技术架构与交付流程 |
 
 ## 🤝 PR 评审与协作
 
@@ -115,13 +114,6 @@
 | [agents-sdk](agents-sdk/SKILL.md) | 在 Cloudflare Workers 上用 Agents SDK 构建人工智能智能体：有状态智能体、持久工作流、实时 WebSocket 应用、定时任务、MCP 服务器、聊天与语音应用 | 开发上述任一场景，优先检索 Cloudflare 文档而非依赖预训练记忆 |
 | [turnstile-spin](turnstile-spin/SKILL.md) | 端到端落地 Cloudflare Turnstile：扫描代码库、经 API 创建小部件、部署受管校验 Worker、写前端片段并验证 | 给表单或页面加人机验证、防机器人刷量 |
 
-## 🎬 豆包多模态生成
-
-| 技能 | 主要功能 | 何时使用 |
-|---|---|---|
-| [byted-ark-seedance-skill](byted-ark-seedance-skill/SKILL.md) | 豆包 Seedance 人工智能视频生成（火山方舟 Agent Plan 专属版）：智能模型路由、图生视频、首尾帧控制 | 用户意图为生成视频时优先评估 |
-| [byted-ark-seedream-skill](byted-ark-seedream-skill/SKILL.md) | 豆包 Seedream 人工智能图片生成（火山方舟 Agent Plan 专属版）：连贯组图、流式输出、提示词优化、联网搜索 | 用户说「生图 / 画图」或发参考图时；视频生成请用 Seedance |
-
 ## ⚙️ 技能维护
 
 | 技能 | 主要功能 | 何时使用 |
@@ -141,3 +133,4 @@
 | v1.0 | — | 初版收录 18 个技能 | — |
 | v1.1 | 2026-10-27 | 技能总数 18 → 40（实测 `ls` 目录数）；补录 23 个此前未收录的技能，新增「Cloudflare 平台」「豆包多模态生成」两组；`annual-report` 已迁至投研分析项目，从本仓库移除条目；「投研数据采集」分组整体改为「已迁出的技能」说明，消除指向仓库外的死链 | 索引与磁盘脱节（README 记 18 个、实际 40 个目录），按索引一致性纪律修正 |
 | v1.2 | 2026-12-06 | 技能总数 40 → 41；新增「项目脚手架与交付」分组，收录已审核的 `fullstack-project-scaffold` | 将桌面的全栈项目脚手架技能迁移至全局技能库 |
+| v1.3 | 2026-12-07 | 技能总数 41 → 39；移除 `byted-ark-seedance-skill` 与 `byted-ark-seedream-skill`，删除「豆包多模态生成」分组，并同步清理脚手架技能映射中的引用 | 用户要求移除豆包多模态生成技能 |

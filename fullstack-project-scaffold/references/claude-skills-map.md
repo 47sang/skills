@@ -4,7 +4,7 @@
 >
 > 不要把全局技能正文整篇贴进脚手架。这里只写「何时调、产出什么、接哪一步」。技能本体仍在 Claude Code 全局技能库。
 
-当前全局库约 40 个技能、11 组（以该库 README 为准）。本脚手架默认依赖的是「规格驱动 + Git / 质量 + 知识 + 运维」；其余多数是附近技能。
+当前全局库共 39 个技能、11 组（以该库 README 为准）。本脚手架默认依赖的是「规格驱动 + Git / 质量 + 知识 + 运维」；其余多数是附近技能。
 
 ## 规格驱动主链（默认每次重要功能都走）
 
@@ -53,7 +53,6 @@
 
 - **Cloudflare 一组**（`cloudflare`、`wrangler`、`workers-best-practices`、`durable-objects`、`agents-sdk`、`sandbox-sdk`、`turnstile-spin`、Email / One 等）：边缘托管、零信任、Turnstile 人机验证。
 - **Rust**（`rust-unit-tests`，以及 `fix-errors` 的 Rust 部分）：本默认栈是 Python + Vue。
-- **豆包多模态**（`byted-ark-seedream-skill`、`byted-ark-seedance-skill`）：新项目也做生图 / 生视频时，作为 Provider 实现的参考，不以仓库内封装为准替代官方 API 文档。
 - **前端增强**：`motion-craft`（动效系统）、`web-perf`（性能审计）、`answer-me-with-html`（把原理说明做成单页）。
 - **注释翻译**：`translate-py-comments`、`translate-source-comments`。
 - **技能维护**：需要把本草稿改成可安装技能，或修订结构时，调用 `update-skill`（`name` 可能要改成短横线小写标识符，并同步技能库索引）。
